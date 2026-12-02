@@ -2,7 +2,7 @@ environment = "dev"
 
 aws_region = "us-east-1"
 
-cluster_version = "1.33"
+cluster_version = "1.37"
 
 vpc_cidr = "10.0.0.0/16"
 

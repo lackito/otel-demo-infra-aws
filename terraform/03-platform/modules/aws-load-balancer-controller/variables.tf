@@ -26,5 +26,4 @@ variable "vpc_id" {
 variable "helm_chart_version" {
   description = "AWS Load Balancer Controller Helm chart version"
   type        = string
-  default     = "1.11.0"
 }
