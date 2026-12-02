@@ -52,8 +52,10 @@ terraform -chdir=terraform/04-applications/environments/dev apply
 Keep the layers separate: the Argo CD CRDs installed by 03 must exist before
 Terraform can plan 04. New ECR repositories are empty. Configure release
 credentials, then run the AWS release workflows for **Ad, Product Catalog, and
-Recommendation** from `main` in `otel-demo-apps`. Each publishes its image and
-updates the corresponding GitOps values. See [release setup](../terraform/04-applications/README.md).
+Recommendation** from `main` in `otel-demo-apps`. To restore existing tags,
+first verify that apps `main` matches all three GitOps image SHAs. When the
+repositories and tags match, promotion succeeds without a GitOps commit.
+See [release setup](../terraform/04-applications/README.md).
 
 ## Validate the deployment
 
@@ -70,15 +72,40 @@ To verify a release:
 
 1. Find its source commit SHA and image URI in the successful AWS release job.
 2. Match that full SHA with the service's ECR tag and GitOps image override.
-3. Check Argo CD is synced to the generated GitOps commit.
-4. Match the deployed image reference and running image ID from validation.
+3. Check Argo CD is synced to the GitOps revision containing those overrides.
+4. Match each deployed image reference to its override. Resolve its tag in ECR
+   for this build and compare the digest in the pod's image ID. For a tag that
+   points directly to a manifest, compare its manifest digest. For an OCI index,
+   check both the index digest and the child manifest digest for the node's OS
+   and architecture. Record which one matches.
 
-An image tag can point to an image index. The pod can report a platform image
-digest within that index, so compare it with the matching platform digest in
-ECR. A healthy rollout does not prove telemetry delivery: exercise the store,
-then check Ad, Product Catalog, and Recommendation traces in Jaeger and metrics
-in Grafana. OpenSearch is disabled in AWS; stored logs are not validated by this
-command. Container logs remain available through `kubectl logs`.
+Exercise the store, then check Ad, Product Catalog, and Recommendation traces
+in Jaeger and metrics in Grafana. OpenSearch is disabled in AWS. Use
+`kubectl logs` for container logs.
+
+### EKS 1.37 fresh deployment acceptance
+
+Two fresh deployments of layers 02 → 03 → 04 succeeded. An in-place upgrade
+of an existing EKS 1.33 cluster was outside the test scope. EKS reported
+1.37.1 with four Ready workers. AWS Load Balancer Controller v3.7.0 elected
+a leader and had healthy replicas. Argo CD used Helm chart 10.20.2.
+
+All three AWS release workflows republished the existing GitOps image tags.
+During the second deployment, rebuilding the same Git SHA tag produced a
+different OCI image digest. Kubelets retried the pulls and recovered from
+`ImagePullBackOff`. All 29 Deployments passed validation. Argo CD reported
+Synced and Healthy on three consecutive checks.
+
+Storefront browsing and checkout succeeded. Prometheus metrics, Grafana
+visualizations and Jaeger traces were visible. Grafana memory was stable
+during the observation window. Nonblocking observations included one
+load-generator restart, a Jaeger scrape failure and missing parent spans.
+
+A temporary internet-facing ALB with restricted inbound access and healthy IP
+targets returned HTTP 200. The controller removed the ALB, target group,
+TargetGroupBinding and both controller-created security groups. A transient
+`DependencyViolation` during security group deletion cleared on reconciliation.
+Terraform teardown completed successfully.
 
 ## Open the application
 

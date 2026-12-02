@@ -25,9 +25,10 @@ module "aws_load_balancer_controller" {
   oidc_provider_arn  = data.terraform_remote_state.infrastructure.outputs.cluster_oidc_provider_arn
   vpc_id             = data.terraform_remote_state.infrastructure.outputs.vpc_id
   region             = var.aws_region
-  helm_chart_version = var.helm_chart_version
+  helm_chart_version = var.aws_lbc_helm_chart_version
 }
 
 module "argocd" {
-  source = "../../modules/argocd"
+  source             = "../../modules/argocd"
+  helm_chart_version = var.argocd_helm_chart_version
 }

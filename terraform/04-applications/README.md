@@ -70,19 +70,18 @@ terraform -chdir=terraform/04-applications/environments/dev output
 
 New repositories contain no images. In `otel-demo-apps` → Actions, run each AWS
 release workflow from `main`: Ad, Product Catalog, and Recommendation. A
-successful job publishes the image, runs its smoke test, and updates that
-service's image override in the AWS GitOps repository. Argo CD deploys the pushed
-values change.
+successful job publishes or reuses the SHA tag and smoke-tests the pulled image.
+It updates the service's GitOps override only when the image repository or tag
+changes. Pods waiting for a republished tag retry their pulls automatically.
 
 ```bash
 make application-validate
 ```
 
-Compare all three image tags with their release commit SHAs. Compare running
-image IDs with the corresponding ECR platform digests. An image index and its
-platform image have different digests. See
-[Operations](../../docs/OPERATIONS.md#validate-the-deployment) for the complete
-verification process.
+Compare all three image tags with their release commit SHAs. Verify each pod's
+image ID against the current ECR build. For an indexed image, the runtime can
+report either the OCI index digest or the node's platform manifest digest.
+See [Operations](../../docs/OPERATIONS.md#validate-the-deployment) for the checks.
 
 ## Destroy and rebuild
 

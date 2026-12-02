@@ -8,6 +8,18 @@ resource "helm_release" "this" {
 
   version = var.helm_chart_version
 
+  values = [
+    yamlencode({
+      controllerConfig = {
+        featureGates = {
+          NLBGatewayAPI      = false
+          ALBGatewayAPI      = false
+          GatewayListenerSet = false
+        }
+      }
+    })
+  ]
+
   set = [
     {
       name  = "clusterName"
